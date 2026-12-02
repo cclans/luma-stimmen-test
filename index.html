@@ -72,7 +72,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     <div class="avatar" id="avatar"><img src="luma.png" alt="Luma, die Avatarin" width="640" height="1012"></div>
     <div class="intro">
       <h1>Welche Stimme passt zu Luma?</h1>
-      <p class="muted">Luma begleitet Menschen mit Demenz. 14 Stimmen sprechen dieselben 6 Sätze. Wähle deine 4 Favoriten und schick uns das Ergebnis.</p>
+      <p class="muted">Luma begleitet Menschen mit Demenz. 10 Stimmen sprechen dieselben 6 Sätze. Wähle deine 4 Favoriten und schick uns das Ergebnis.</p>
       <p class="now" id="now">Klick auf ▶, um Luma sprechen zu hören.</p>
     </div>
   </header>
@@ -101,7 +101,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 </div>
 
 <script>
-const VOICES = 14, MAX = 4;
+// Voices still in the running; numbers stay as in the first round so results can be matched.
+const VOICES = [2, 6, 7, 8, 9, 10, 11, 12, 13, 14], MAX = 4;
 const SENTENCES = [
   ["Begrüßung", "Guten Morgen! Schön, dass du da bist. Hast du gut geschlafen?"],
   ["Freude", "Oh, das ist ja eine schöne Nachricht! Darauf kannst du dich wirklich freuen."],
@@ -115,7 +116,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-let picks = store.get("lumaVoicePicks", []).filter(n => Number.isInteger(n) && n >= 1 && n <= VOICES).slice(0, MAX);
+let picks = store.get("lumaVoicePicks", []).filter(n => VOICES.includes(n)).slice(0, MAX);
 
 // One player, so starting a clip always stops the previous one.
 const player = new Audio();
@@ -145,11 +146,11 @@ const head = $("grid").createTHead().insertRow();
 make(head, "th", {className: "voice", textContent: "Stimme"});
 SENTENCES.forEach(([label, text], t) => {
   const b = make(make(head, "th", {}), "button", {className: "colbtn", type: "button", title: text, textContent: `${t + 1} ${label}`});
-  b.onclick = () => playList(Array.from({length: VOICES}, (_, i) => [i + 1, t + 1]));
+  b.onclick = () => playList(VOICES.map(v => [v, t + 1]));
 });
 make(head, "th", {textContent: "Top 4"});
 const body = $("grid").createTBody();
-for (let v = 1; v <= VOICES; v++) {
+for (const v of VOICES) {
   const row = body.insertRow();
   row.id = `row${v}`;
   const name = row.insertCell();
@@ -166,7 +167,7 @@ for (let v = 1; v <= VOICES; v++) {
 SENTENCES.forEach(([label, text]) => make($("legend"), "li", {textContent: `${label}: „${text}“`}));
 
 function render() {
-  for (let v = 1; v <= VOICES; v++) {
+  for (const v of VOICES) {
     const on = picks.includes(v);
     $(`star${v}`).classList.toggle("on", on);
     $(`star${v}`).textContent = on ? "★ Top 4" : "☆";
