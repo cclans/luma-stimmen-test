@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Luma Stimmen-Casting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a listening matrix (voices × sentences) with the pick panel beside it; stacks on phones. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1c2230; --muted: #5d6677; --line: #dde1e8;
+  --accent: #2b5fd9; --accent-soft: #e4ecfc; --pick: #c2410c; --pick-soft: #fdeee4;
+  --display: "Space Grotesk", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #12151c; --panel: #1a1f29; --fg: #e6e9ef; --muted: #9aa3b5; --line: #2c3340;
+  --accent: #7ea2ff; --accent-soft: #23304d; --pick: #fb923c; --pick-soft: #3a2518; color-scheme: dark } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 48px; display: grid; gap: 24px; }
+h1 { font: 600 1.9rem/1.15 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 600 1.1rem/1.3 var(--display); margin: 0; }
+p { margin: 0; max-width: 68ch; }
+.muted { color: var(--muted); }
+.intro { display: grid; gap: 8px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px; text-align: center; border-bottom: 1px solid var(--line); }
+th { font: 500 .78rem/1.2 var(--body); color: var(--muted); letter-spacing: .02em; vertical-align: bottom; }
+th.voice, td.voice { text-align: left; white-space: nowrap; }
+tr.picked td { background: var(--pick-soft); }
+button, input { font: inherit; color: inherit; border-radius: 8px; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.play { width: 40px; height: 34px; border: 1px solid var(--line); background: var(--panel); }
+.play:hover { border-color: var(--accent); }
+.play.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.colbtn, .rowbtn { border: 0; background: none; padding: 2px 4px; color: var(--accent); font-weight: 600; }
+.rowbtn { color: var(--fg); font-family: var(--display); }
+.star { border: 1px solid var(--line); background: var(--panel); padding: 4px 10px; white-space: nowrap; }
+.star.on { background: var(--pick); border-color: var(--pick); color: var(--panel); }
+.mine { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px dashed var(--line); border-radius: 999px; padding: 2px 10px; min-width: 3.2em; text-align: center; }
+.chip.on { border-style: solid; border-color: var(--pick); color: var(--pick); font-weight: 600; }
+.legend { display: grid; gap: 4px; padding-left: 1.2em; margin: 0; color: var(--muted); }
+.bottom { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.stop { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; }
+#name { width: 100%; border: 1px solid var(--line); background: var(--bg); padding: 8px 10px; }
+#result { width: 100%; border: 1px solid var(--line); background: var(--bg); padding: 10px; font: 500 .95rem/1.4 var(--body); resize: none; }
+.copy { border: 0; background: var(--accent); color: var(--panel); padding: 10px 14px; font-weight: 600; }
+.copy:disabled { opacity: .45; cursor: default; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <h1>Stimmen-Casting für Luma</h1>
+    <p class="muted">14 Stimmen sprechen dieselben 6 Sätze, alle gleich laut. Luma ist eine Sprach-Begleiterin für ältere Menschen mit Demenz. Gesucht ist eine ruhige, warme und gut verständliche Stimme. Hör dich durch, wähle deine 4 Favoriten und schick uns das Ergebnis.</p>
+  </header>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="bottom">
+        <span class="muted">▶ spielt einen Satz. Ein Klick auf den Spaltenkopf spielt diesen Satz mit allen Stimmen nacheinander, ein Klick auf den Stimmennamen alle 6 Sätze dieser Stimme.</span>
+        <button class="stop" id="stop" type="button">Stopp</button>
+      </div>
+      <div class="scroll"><table id="grid"></table></div>
+      <ol class="legend" id="legend"></ol>
+    </section>
+
+    <aside class="panel">
+      <h2>Deine Top 4</h2>
+      <div class="mine" id="mine"></div>
+      <p class="muted" id="hint">Wähle mit ☆ in der Tabelle.</p>
+      <label for="name">Dein Name (freiwillig)</label>
+      <input id="name" autocomplete="given-name" placeholder="z. B. Anna">
+      <textarea id="result" rows="3" readonly></textarea>
+      <button class="copy" id="copy" type="button">Ergebnis kopieren</button>
+      <p class="muted" id="copied">Kopiere den Text und schick ihn an die Person, die dir den Link gegeben hat.</p>
+    </aside>
+  </div>
+</div>
+
+<script>
+const VOICES = 14, MAX = 4;
+const SENTENCES = [
+  ["Begrüßung", "Guten Morgen! Schön, dass du da bist. Hast du gut geschlafen?"],
+  ["Freude", "Oh, das ist ja eine schöne Nachricht! Darauf kannst du dich wirklich freuen."],
+  ["Trost", "Das klingt wirklich schwer. Ich bin hier und höre dir zu."],
+  ["Beruhigen", "Das macht gar nichts. Heute ist Donnerstag, und du bist zu Hause."],
+  ["Erinnerung", "Es ist jetzt halb drei. Zeit für einen kleinen Spaziergang an der frischen Luft."],
+  ["Erzählen", "Der Geruch von frischem Brot am Morgen … woran erinnert dich das?"],
+];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+let picks = store.get("lumaVoicePicks", []).filter(n => Number.isInteger(n) && n >= 1 && n <= VOICES).slice(0, MAX);
+
+// One player, so starting a clip always stops the previous one.
+const player = new Audio();
+let queue = [];
+function mark(key) {
+  document.querySelectorAll(".play.on").forEach(b => b.classList.remove("on"));
+  if (key) document.querySelector(`.play[data-key="${key}"]`)?.classList.add("on");
+}
+function playList(list) { queue = list.slice(); next(); }
+function next() {
+  const item = queue.shift();
+  if (!item) return mark(null);
+  player.src = `audio/v${item[0]}_t${item[1]}.mp3`;
+  mark(`${item[0]}_${item[1]}`);
+  player.play().catch(() => mark(null));
+}
+player.onended = () => queue.length ? setTimeout(next, 450) : mark(null);
+$("stop").onclick = () => { queue = []; player.pause(); mark(null); };
+
+const make = (parent, tag, props) => parent.appendChild(Object.assign(document.createElement(tag), props));
+const head = $("grid").createTHead().insertRow();
+make(head, "th", {className: "voice", textContent: "Stimme"});
+SENTENCES.forEach(([label, text], t) => {
+  const b = make(make(head, "th", {}), "button", {className: "colbtn", type: "button", title: text, textContent: `${t + 1} ${label}`});
+  b.onclick = () => playList(Array.from({length: VOICES}, (_, i) => [i + 1, t + 1]));
+});
+make(head, "th", {textContent: "Top 4"});
+const body = $("grid").createTBody();
+for (let v = 1; v <= VOICES; v++) {
+  const row = body.insertRow();
+  row.id = `row${v}`;
+  const name = row.insertCell();
+  name.className = "voice";
+  make(name, "button", {className: "rowbtn", type: "button", textContent: `Stimme ${v}`}).onclick = () => playList(SENTENCES.map((_, t) => [v, t + 1]));
+  SENTENCES.forEach(([label], t) => {
+    const b = make(row.insertCell(), "button", {className: "play", type: "button", textContent: "▶"});
+    b.dataset.key = `${v}_${t + 1}`;
+    b.setAttribute("aria-label", `Stimme ${v}, ${label}`);
+    b.onclick = () => playList([[v, t + 1]]);
+  });
+  make(row.insertCell(), "button", {className: "star", type: "button", id: `star${v}`}).onclick = () => toggle(v);
+}
+SENTENCES.forEach(([label, text]) => make($("legend"), "li", {textContent: `${label}: „${text}“`}));
+
+function render() {
+  for (let v = 1; v <= VOICES; v++) {
+    const on = picks.includes(v);
+    $(`star${v}`).classList.toggle("on", on);
+    $(`star${v}`).textContent = on ? "★ Top 4" : "☆";
+    $(`row${v}`).classList.toggle("picked", on);
+  }
+  $("mine").replaceChildren(...Array.from({length: MAX}, (_, i) =>
+    Object.assign(document.createElement("span"), {className: "chip" + (picks[i] ? " on" : ""), textContent: picks[i] ? `Stimme ${picks[i]}` : "frei"})));
+  const who = $("name").value.trim();
+  $("result").value = picks.length
+    ? `Luma Stimmen-Casting${who ? ` – ${who}` : ""}: Top ${picks.length} = ${picks.join(", ")}`
+    : "Noch keine Stimme gewählt.";
+  $("copy").disabled = !picks.length;
+}
+function toggle(v) {
+  if (picks.includes(v)) picks = picks.filter(x => x !== v);
+  else if (picks.length < MAX) picks = [...picks, v];
+  else { $("hint").textContent = "Du hast schon 4. Nimm erst eine Stimme heraus."; return; }
+  $("hint").textContent = picks.length === MAX ? "Fertig. Kopiere jetzt dein Ergebnis." : `Noch ${MAX - picks.length} frei.`;
+  store.set("lumaVoicePicks", picks);
+  render();
+}
+$("name").value = store.get("lumaVoiceName", "");
+$("name").oninput = () => { store.set("lumaVoiceName", $("name").value); render(); };
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("result").value); $("copied").textContent = "Kopiert. Jetzt einfach per Nachricht oder E-Mail verschicken."; }
+  catch (e) { $("result").select(); $("copied").textContent = "Text ist markiert. Mit Strg+C oder ⌘+C kopieren."; }
+};
+render();
+</script>
+</body>
+</html>
