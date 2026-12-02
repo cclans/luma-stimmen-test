@@ -55,8 +55,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .star { border: 1px solid var(--line); background: var(--panel); padding: 4px 10px; white-space: nowrap; }
 .star.on { background: var(--pick); border-color: var(--pick); color: var(--panel); }
 .mine { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { border: 1px dashed var(--line); border-radius: 999px; padding: 2px 10px; min-width: 3.2em; text-align: center; }
-.chip.on { border-style: solid; border-color: var(--pick); color: var(--pick); font-weight: 600; }
+.mine { display: grid; gap: 6px; }
+.slot { display: grid; grid-template-columns: 4.6em 1fr auto; align-items: center; gap: 8px; min-height: 36px;
+  border: 1px dashed var(--line); border-radius: 8px; padding: 4px 6px 4px 10px; color: var(--muted); }
+.slot.on { border-style: solid; border-color: var(--pick); color: var(--fg); font-weight: 600; }
+.rank { font: 600 .8rem/1 var(--display); color: var(--muted); letter-spacing: .02em; }
+.slot.on .rank { color: var(--pick); }
+.up { border: 1px solid var(--line); background: var(--panel); padding: 2px 9px; }
 .legend { display: grid; gap: 4px; padding-left: 1.2em; margin: 0; color: var(--muted); }
 .bottom { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .stop { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; }
@@ -89,8 +94,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
     <aside class="panel">
       <h2>Deine Top 4</h2>
+      <p class="muted" id="hint">Wähle mit ☆ in der Tabelle. Dein erster Klick ist Platz 1. Mit ↑ änderst du die Reihenfolge.</p>
       <div class="mine" id="mine"></div>
-      <p class="muted" id="hint">Wähle mit ☆ in der Tabelle.</p>
       <label for="name">Dein Name (freiwillig)</label>
       <input id="name" autocomplete="given-name" placeholder="z. B. Anna">
       <textarea id="result" rows="3" readonly></textarea>
@@ -148,7 +153,7 @@ SENTENCES.forEach(([label, text], t) => {
   const b = make(make(head, "th", {}), "button", {className: "colbtn", type: "button", title: text, textContent: `${t + 1} ${label}`});
   b.onclick = () => playList(VOICES.map(v => [v, t + 1]));
 });
-make(head, "th", {textContent: "Top 4"});
+make(head, "th", {textContent: "Ranking"});
 const body = $("grid").createTBody();
 for (const v of VOICES) {
   const row = body.insertRow();
@@ -170,14 +175,21 @@ function render() {
   for (const v of VOICES) {
     const on = picks.includes(v);
     $(`star${v}`).classList.toggle("on", on);
-    $(`star${v}`).textContent = on ? "★ Top 4" : "☆";
+    $(`star${v}`).textContent = on ? `★ Platz ${picks.indexOf(v) + 1}` : "☆";
     $(`row${v}`).classList.toggle("picked", on);
   }
-  $("mine").replaceChildren(...Array.from({length: MAX}, (_, i) =>
-    Object.assign(document.createElement("span"), {className: "chip" + (picks[i] ? " on" : ""), textContent: picks[i] ? `Stimme ${picks[i]}` : "frei"})));
+  // Ranked slots: the order of clicks is the ranking; ↑ moves a voice one place up.
+  $("mine").replaceChildren(...Array.from({length: MAX}, (_, i) => {
+    const slot = Object.assign(document.createElement("div"), {className: "slot" + (picks[i] ? " on" : "")});
+    make(slot, "span", {className: "rank", textContent: `Platz ${i + 1}`});
+    make(slot, "span", {textContent: picks[i] ? `Stimme ${picks[i]}` : "frei"});
+    if (picks[i] && i > 0) make(slot, "button", {className: "up", type: "button", textContent: "↑", title: "Einen Platz nach oben",
+      onclick: () => { [picks[i - 1], picks[i]] = [picks[i], picks[i - 1]]; store.set("lumaVoicePicks", picks); render(); }});
+    return slot;
+  }));
   const who = $("name").value.trim();
   $("result").value = picks.length
-    ? `Luma Stimmen-Casting${who ? ` – ${who}` : ""}: Top ${picks.length} = ${picks.join(", ")}`
+    ? `Luma Stimmen-Casting${who ? ` – ${who}` : ""}: ${picks.map((v, i) => `${i + 1}. Stimme ${v}`).join(", ")}`
     : "Noch keine Stimme gewählt.";
   $("copy").disabled = !picks.length;
 }
@@ -185,7 +197,7 @@ function toggle(v) {
   if (picks.includes(v)) picks = picks.filter(x => x !== v);
   else if (picks.length < MAX) picks = [...picks, v];
   else { $("hint").textContent = "Du hast schon 4. Nimm erst eine Stimme heraus."; return; }
-  $("hint").textContent = picks.length === MAX ? "Fertig. Kopiere jetzt dein Ergebnis." : `Noch ${MAX - picks.length} frei.`;
+  $("hint").textContent = picks.length === MAX ? "Fertig. Prüf die Reihenfolge und kopiere dein Ergebnis." : `Noch ${MAX - picks.length} frei. Mit ↑ änderst du die Reihenfolge.`;
   store.set("lumaVoicePicks", picks);
   render();
 }
