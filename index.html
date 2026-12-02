@@ -69,6 +69,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #result { width: 100%; border: 1px solid var(--line); background: var(--bg); padding: 10px; font: 500 .95rem/1.4 var(--body); resize: none; }
 .copy { border: 0; background: var(--accent); color: var(--panel); padding: 10px 14px; font-weight: 600; }
 .copy:disabled { opacity: .45; cursor: default; }
+/* Phone (last, so it wins): short column heads ("1" instead of "1 Begrüßung", see the numbered list
+   below the table) and tight cells, so all 6 sentences fit next to the ranking without sideways scrolling. */
+@media (max-width: 560px) {
+  .wide { display: none; }
+  th, td { padding: 5px 1px; }
+  .play { width: 33px; height: 36px; }
+  .star { padding: 4px 6px; min-width: 40px; }
+  .rowbtn { padding: 2px 4px; font-size: 1rem; }
+  .colbtn { padding: 2px 4px; }
+  .panel { padding: 12px 10px; }
+}
 </style>
 </head>
 <body>
@@ -149,25 +160,31 @@ $("stop").onclick = () => { queue = []; player.pause(); mark(null); };
 const make = (parent, tag, props) => parent.appendChild(Object.assign(document.createElement(tag), props));
 const head = $("grid").createTHead().insertRow();
 make(head, "th", {className: "voice", textContent: "Stimme"});
+// Ranking sits right after the name, so on a phone it is visible without scrolling sideways.
+make(head, "th", {textContent: "Platz"});
 SENTENCES.forEach(([label, text], t) => {
-  const b = make(make(head, "th", {}), "button", {className: "colbtn", type: "button", title: text, textContent: `${t + 1} ${label}`});
+  const b = make(make(head, "th", {}), "button", {className: "colbtn", type: "button", title: text});
+  make(b, "span", {textContent: `${t + 1}`});
+  make(b, "span", {className: "wide", textContent: ` ${label}`});
   b.onclick = () => playList(VOICES.map(v => [v, t + 1]));
 });
-make(head, "th", {textContent: "Ranking"});
 const body = $("grid").createTBody();
 for (const v of VOICES) {
   const row = body.insertRow();
   row.id = `row${v}`;
   const name = row.insertCell();
   name.className = "voice";
-  make(name, "button", {className: "rowbtn", type: "button", textContent: `Stimme ${v}`}).onclick = () => playList(SENTENCES.map((_, t) => [v, t + 1]));
+  const rb = make(name, "button", {className: "rowbtn", type: "button", title: `Alle Sätze von Stimme ${v}`});
+  make(rb, "span", {className: "wide", textContent: "Stimme "});
+  rb.append(`${v}`);
+  rb.onclick = () => playList(SENTENCES.map((_, t) => [v, t + 1]));
+  make(row.insertCell(), "button", {className: "star", type: "button", id: `star${v}`}).onclick = () => toggle(v);
   SENTENCES.forEach(([label], t) => {
     const b = make(row.insertCell(), "button", {className: "play", type: "button", textContent: "▶"});
     b.dataset.key = `${v}_${t + 1}`;
     b.setAttribute("aria-label", `Stimme ${v}, ${label}`);
     b.onclick = () => playList([[v, t + 1]]);
   });
-  make(row.insertCell(), "button", {className: "star", type: "button", id: `star${v}`}).onclick = () => toggle(v);
 }
 SENTENCES.forEach(([label, text]) => make($("legend"), "li", {textContent: `${label}: „${text}“`}));
 
@@ -175,7 +192,8 @@ function render() {
   for (const v of VOICES) {
     const on = picks.includes(v);
     $(`star${v}`).classList.toggle("on", on);
-    $(`star${v}`).textContent = on ? `★ Platz ${picks.indexOf(v) + 1}` : "☆";
+    $(`star${v}`).replaceChildren(on ? "★ " : "☆");
+    if (on) make($(`star${v}`), "span", {className: "wide", textContent: "Platz "}).after(`${picks.indexOf(v) + 1}`);
     $(`row${v}`).classList.toggle("picked", on);
   }
   // Ranked slots: the order of clicks is the ranking; ↑ moves a voice one place up.
