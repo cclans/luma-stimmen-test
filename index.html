@@ -25,7 +25,16 @@ h1 { font: 600 1.9rem/1.15 var(--display); margin: 0; text-wrap: balance; }
 h2 { font: 600 1.1rem/1.3 var(--display); margin: 0; }
 p { margin: 0; max-width: 68ch; }
 .muted { color: var(--muted); }
-.intro { display: grid; gap: 8px; }
+.intro { display: grid; gap: 10px; align-content: center; }
+.hero { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: end; }
+.avatar { height: 230px; overflow: hidden; border-radius: 0 0 12px 12px; border-bottom: 1px solid var(--line);
+  background: radial-gradient(circle at 50% 70%, var(--accent-soft), transparent 70%); }
+.avatar img { width: 100%; height: auto; display: block; transition: transform .3s ease; }
+.avatar.talking img { transform: scale(1.03); }
+.now { font-weight: 600; color: var(--muted); min-height: 1.5em; }
+.now.on { color: var(--accent); }
+@media (max-width: 560px) { .hero { grid-template-columns: 110px minmax(0, 1fr); gap: 14px; } .avatar { height: 140px; } h1 { font-size: 1.45rem; } }
+@media (prefers-reduced-motion: reduce) { .avatar img { transition: none; } }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
@@ -59,9 +68,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 </head>
 <body>
 <div class="wrap">
-  <header class="intro">
-    <h1>Stimmen-Casting für Luma</h1>
-    <p class="muted">14 Stimmen sprechen dieselben 6 Sätze, alle gleich laut. Luma ist eine Sprach-Begleiterin für ältere Menschen mit Demenz. Gesucht ist eine ruhige, warme und gut verständliche Stimme. Hör dich durch, wähle deine 4 Favoriten und schick uns das Ergebnis.</p>
+  <header class="hero">
+    <div class="avatar" id="avatar"><img src="luma.png" alt="Luma, die Avatarin" width="640" height="1012"></div>
+    <div class="intro">
+      <h1>Welche Stimme passt zu Luma?</h1>
+      <p class="muted">Luma begleitet Menschen mit Demenz. 14 Stimmen sprechen dieselben 6 Sätze. Wähle deine 4 Favoriten und schick uns das Ergebnis.</p>
+      <p class="now" id="now">Klick auf ▶, um Luma sprechen zu hören.</p>
+    </div>
   </header>
 
   <div class="layout">
@@ -107,9 +120,14 @@ let picks = store.get("lumaVoicePicks", []).filter(n => Number.isInteger(n) && n
 // One player, so starting a clip always stops the previous one.
 const player = new Audio();
 let queue = [];
+// Highlights the playing cell and names the voice next to Luma's picture.
 function mark(key) {
   document.querySelectorAll(".play.on").forEach(b => b.classList.remove("on"));
   if (key) document.querySelector(`.play[data-key="${key}"]`)?.classList.add("on");
+  const [v, t] = key ? key.split("_") : [];
+  $("avatar").classList.toggle("talking", !!key);
+  $("now").classList.toggle("on", !!key);
+  $("now").textContent = key ? `Jetzt spricht Stimme ${v}: ${SENTENCES[t - 1][0]}` : "Klick auf ▶, um Luma sprechen zu hören.";
 }
 function playList(list) { queue = list.slice(); next(); }
 function next() {
